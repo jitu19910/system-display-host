@@ -56,6 +56,7 @@ function createWindow() {
   });
 
   applyProtection(mainWindow);
+  mainWindow.on('page-title-updated', (e) =;
   injectPiPFallback(mainWindow);
 
   if (process.platform === "darwin" && app.dock) {
