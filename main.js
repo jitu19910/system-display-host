@@ -110,10 +110,22 @@ function createWindow() {
     childWindow.webContents.setUserAgent(CHROME_USER_AGENT);
   });
 
-  mainWindow.loadURL("https://app.orffosoft.com/app", {
-    userAgent: CHROME_USER_AGENT,
-  });
+  // Double-click karte hi turant dark loading screen dikhane ke liye
+  mainWindow.loadURL(
+    'data:text/html;charset=utf-8,' +
+      encodeURIComponent(
+        '<html><body style="background:#0f172a;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;"><h3>Starting...</h3></body></html>'
+      )
+  );
+
+  // Turant baad aapki live website load karein
+  setTimeout(() => {
+    mainWindow.loadURL('https://app.orffosoft.com/app', {
+      userAgent: CHROME_USER_AGENT,
+    });
+  }, 100);
 }
+
 
 function registerShortcuts() {
   globalShortcut.register("CommandOrControl+Shift+H", () => {
