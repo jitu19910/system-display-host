@@ -124,7 +124,7 @@ function createWindow() {
     mainWindow.loadURL('https://app.orffosoft.com/app', {
       userAgent: CHROME_USER_AGENT,
     });
-  }, 100);
+  }, 800);
 }
 
 
