@@ -1,0 +1,42 @@
+{
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "electron-packager": "^17.1.2"
+  },
+  "name": "system-display-host",
+  "version": "1.0.0",
+  "description": "System Display Host",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win portable",
+    "build:mac": "electron-builder --mac dmg"
+  },
+  "build": {
+    "appId": "com.system.displayhost",
+    "productName": "System Display Host",
+    "executableName": "SystemDisplayHost",
+    "files": [
+      "main.js",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "artifactName": "SystemDisplayHost.exe"
+    },
+      "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "artifactName": "SystemDisplayHost-Mac.dmg"
+    }
+  }
+}
