@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: [windows-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -26,7 +26,7 @@ jobs:
         if: matrix.os == 'windows-latest'
         run: npm run build:win
       - name: Build Mac DMG
-        if: matrix.os == 'macos-latest'
+        if: matrix.os == 'macos-15-intel'
         run: npm run build:mac
       - name: Publish to GitHub Releases
         uses: softprops/action-gh-release@v2
