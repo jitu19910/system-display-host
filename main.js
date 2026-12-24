@@ -5,6 +5,15 @@ const {
   desktopCapturer,
   globalShortcut,
 } = require("electron");
+const {
+  applyProtection,
+  injectPiPFallback,
+  injectMediaTracker,
+  injectShortcutHint,
+  clearIdleQuitTimer,
+  showAllWindows,
+  hideAllWindowsAndProtectCredits,
+} = require("./windowHelpers");
 
 app.setName("System Companion");
 
@@ -15,118 +24,8 @@ const CHROME_USER_AGENT =
 
 let mainWindow = null;
 let isClickThrough = false;
-let idleQuitTimer = null;
 let isQuitting = false;
-
-const THIRTY_MINUTES_MS = 30 * 60 * 1000;
 const MOVE_STEP = 30;
-
-function applyProtection(win) {
-  if (!win || win.isDestroyed()) return;
-  win.setContentProtection(true);
-
-  if (process.platform === "darwin") {
-    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-    win.setAlwaysOnTop(true, "floating");
-  }
-}
-
-function injectPiPFallback(win) {
-  win.webContents.on("did-finish-load", () => {
-    win.webContents
-      .executeJavaScript(
-        `
-        if (window.documentPictureInPicture) {
-          window.documentPictureInPicture.requestWindow = async () => window;
-        }
-      `,
-      )
-      .catch(() => {});
-  });
-}
-
-function stopActiveMicAndSession(win) {
-  if (!win || win.isDestroyed()) return;
-  win.webContents
-    .executeJavaScript(
-      `
-      (function() {
-        try {
-          const buttons = Array.from(document.querySelectorAll('button, [role="button"]'));
-          const stopBtn = buttons.find(b => {
-            const txt = (b.innerText || b.getAttribute('aria-label') || '').toLowerCase();
-            return txt.includes('stop') || txt.includes('pause') || txt.includes('end session') || txt.includes('mute');
-          });
-          if (stopBtn) stopBtn.click();
-
-          if (window.__activeMediaStreams) {
-            window.__activeMediaStreams.forEach(stream => {
-              stream.getTracks().forEach(track => track.stop());
-            });
-            window.__activeMediaStreams = [];
-          }
-        } catch (e) {}
-      })();
-    `,
-    )
-    .catch(() => {});
-}
-
-function injectMediaTracker(win) {
-  win.webContents.on("did-finish-load", () => {
-    win.webContents
-      .executeJavaScript(
-        `
-        if (!window.__mediaTrackerInjected && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-          window.__mediaTrackerInjected = true;
-          window.__activeMediaStreams = [];
-          const origGetUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-          navigator.mediaDevices.getUserMedia = async function(constraints) {
-            const stream = await origGetUserMedia(constraints);
-            window.__activeMediaStreams.push(stream);
-            return stream;
-          };
-        }
-      `,
-      )
-      .catch(() => {});
-  });
-}
-
-function startIdleQuitTimer() {
-  clearIdleQuitTimer();
-  idleQuitTimer = setTimeout(() => {
-    isQuitting = true;
-    app.quit();
-  }, THIRTY_MINUTES_MS);
-}
-
-function clearIdleQuitTimer() {
-  if (idleQuitTimer) {
-    clearTimeout(idleQuitTimer);
-    idleQuitTimer = null;
-  }
-}
-
-function showAllWindows() {
-  clearIdleQuitTimer();
-  BrowserWindow.getAllWindows().forEach((win) => {
-    if (!win.isDestroyed()) {
-      win.show();
-      applyProtection(win);
-    }
-  });
-}
-
-function hideAllWindowsAndProtectCredits() {
-  BrowserWindow.getAllWindows().forEach((win) => {
-    if (!win.isDestroyed()) {
-      stopActiveMicAndSession(win);
-      win.hide();
-    }
-  });
-  startIdleQuitTimer();
-}
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -147,16 +46,17 @@ function createWindow() {
   });
 
   applyProtection(mainWindow);
-  mainWindow.on("page-title-updated", function (e) {
-    e.preventDefault();
-  });
+  mainWindow.on("page-title-updated", (e) => e.preventDefault());
   injectPiPFallback(mainWindow);
   injectMediaTracker(mainWindow);
+  injectShortcutHint(mainWindow);
 
   mainWindow.on("close", (e) => {
     if (!isQuitting) {
       e.preventDefault();
-      hideAllWindowsAndProtectCredits();
+      hideAllWindowsAndProtectCredits(() => {
+        isQuitting = true;
+      });
     }
   });
 
@@ -164,47 +64,33 @@ function createWindow() {
     app.dock.hide();
   }
 
-  session.defaultSession.setPermissionRequestHandler(
-    (webContents, permission, callback) => {
-      if (permission === "media" || permission === "display-capture") {
-        return callback(true);
-      }
-      callback(false);
-    },
-  );
+  session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => {
+    cb(perm === "media" || perm === "display-capture");
+  });
 
-  session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
+  session.defaultSession.setDisplayMediaRequestHandler((req, cb) => {
     desktopCapturer
       .getSources({ types: ["screen"] })
-      .then((sources) => {
-        if (sources && sources.length > 0) {
-          callback({ video: sources[0], audio: "loopback" });
-        } else {
-          callback({});
-        }
-      })
-      .catch(() => callback({}));
+      .then((sources) =>
+        cb(sources.length ? { video: sources[0], audio: "loopback" } : {}),
+      )
+      .catch(() => cb({}));
   });
 
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    return {
-      action: "allow",
-      overrideBrowserWindowOptions: {
-        width: 440,
-        height: 640,
-        title: "System Companion",
-        alwaysOnTop: true,
-        frame: true,
-        minimizable: false,
-        autoHideMenuBar: true,
-        skipTaskbar: true,
-        webPreferences: {
-          nodeIntegration: false,
-          contextIsolation: true,
-        },
-      },
-    };
-  });
+  mainWindow.webContents.setWindowOpenHandler(() => ({
+    action: "allow",
+    overrideBrowserWindowOptions: {
+      width: 440,
+      height: 640,
+      title: "System Companion",
+      alwaysOnTop: true,
+      frame: true,
+      minimizable: false,
+      autoHideMenuBar: true,
+      skipTaskbar: true,
+      webPreferences: { nodeIntegration: false, contextIsolation: true },
+    },
+  }));
 
   mainWindow.webContents.on("did-create-window", (childWindow) => {
     applyProtection(childWindow);
@@ -237,10 +123,12 @@ function createWindow() {
 function registerShortcuts() {
   globalShortcut.register("CommandOrControl+Shift+H", () => {
     const anyVisible = BrowserWindow.getAllWindows().some(
-      (win) => !win.isDestroyed() && win.isVisible(),
+      (w) => !w.isDestroyed() && w.isVisible(),
     );
     if (anyVisible) {
-      hideAllWindowsAndProtectCredits();
+      hideAllWindowsAndProtectCredits(() => {
+        isQuitting = true;
+      });
     } else {
       showAllWindows();
     }
@@ -267,30 +155,28 @@ function registerShortcuts() {
 
   globalShortcut.register("CommandOrControl+Down", () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
-      const currentOpacity = mainWindow.getOpacity();
-      const newOpacity = Math.max(0.3, +(currentOpacity - 0.1).toFixed(1));
-      mainWindow.setOpacity(newOpacity);
+      mainWindow.setOpacity(
+        Math.max(0.3, +(mainWindow.getOpacity() - 0.1).toFixed(1)),
+      );
     }
   });
 
   globalShortcut.register("CommandOrControl+Up", () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
-      const currentOpacity = mainWindow.getOpacity();
-      const newOpacity = Math.min(1.0, +(currentOpacity + 0.1).toFixed(1));
-      mainWindow.setOpacity(newOpacity);
+      mainWindow.setOpacity(
+        Math.min(1.0, +(mainWindow.getOpacity() + 0.1).toFixed(1)),
+      );
     }
   });
 
   globalShortcut.register("CommandOrControl+Shift+T", () => {
     isClickThrough = !isClickThrough;
-    BrowserWindow.getAllWindows().forEach((win) => {
-      if (!win.isDestroyed()) {
-        if (isClickThrough) {
-          win.setIgnoreMouseEvents(true, { forward: true });
-        } else {
-          win.setIgnoreMouseEvents(false);
-        }
-      }
+    BrowserWindow.getAllWindows().forEach((w) => {
+      if (!w.isDestroyed())
+        w.setIgnoreMouseEvents(
+          isClickThrough,
+          isClickThrough ? { forward: true } : undefined,
+        );
     });
   });
 
@@ -304,13 +190,9 @@ function registerShortcuts() {
 app.whenReady().then(() => {
   createWindow();
   registerShortcuts();
-
   app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow();
-    } else {
-      showAllWindows();
-    }
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    else showAllWindows();
   });
 });
 
@@ -319,10 +201,7 @@ app.on("before-quit", () => {
   clearIdleQuitTimer();
 });
 
-app.on("will-quit", () => {
-  globalShortcut.unregisterAll();
-});
-
+app.on("will-quit", () => globalShortcut.unregisterAll());
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });
