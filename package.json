@@ -19,7 +19,8 @@
     "executableName": "SystemCompanion",
     "files": [
       "main.js",
-      "package.json"
+      "package.json",
+      "windowHelpers.js"
     ],
     "win": {
       "target": [
