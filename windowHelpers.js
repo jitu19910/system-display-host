@@ -73,13 +73,9 @@ function injectShortcutHint(win) {
           const bar = document.createElement('div');
           bar.id = 'sc-hint-bar';
           bar.style.cssText = 'position:fixed;top:0;left:0;right:0;height:24px;background:#0f172a;color:#cbd5e1;font-family:sans-serif;font-size:11px;display:flex;align-items:center;justify-content:center;gap:6px;z-index:999999;border-bottom:1px solid #1e293b;user-select:none;';
-          bar.innerHTML = '<span>Press <strong style="color:#38bdf8">${keyText}</strong> to Hide / Show</span><span id="sc-hint-close" style="margin-left:8px;cursor:pointer;color:#64748b;font-weight:bold;">×</span>';
+          bar.innerHTML = '<span>Press <strong style="color:#38bdf8">${keyText}</strong> to Hide / Show</span>';
           document.body.style.paddingTop = '24px';
           document.body.appendChild(bar);
-          document.getElementById('sc-hint-close').onclick = () => {
-            bar.remove();
-            document.body.style.paddingTop = '0px';
-          };
         }`,
       )
       .catch(() => {});
