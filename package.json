@@ -16,7 +16,7 @@
   "build": {
     "appId": "com.system.displayhost",
     "productName": "System Companion",
-    "executableName": "SystemDisplayHost",
+    "executableName": "SystemCompanion",
     "files": [
       "main.js",
       "package.json"
