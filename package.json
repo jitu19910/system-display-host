@@ -15,7 +15,7 @@
   },
   "build": {
     "appId": "com.system.displayhost",
-    "productName": "System Display Host",
+    "productName": "System Companion",
     "executableName": "SystemDisplayHost",
     "files": [
       "main.js",
@@ -25,7 +25,7 @@
       "target": [
         "portable"
       ],
-      "artifactName": "SystemDisplayHost.exe"
+      "artifactName": "SystemCompanion.exe"
     },
     "mac": {
       "target": [
@@ -36,7 +36,8 @@
           ]
         }
       ],
-      "artifactName": "SystemDisplayHost-Mac.dmg"
+      "artifactName": "SystemCompanion-Mac.dmg"
     }
-  }
+  },
+  "productName": "System Companion"
 }
