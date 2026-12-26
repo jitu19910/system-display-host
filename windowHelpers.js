@@ -9,8 +9,11 @@ function applyProtection(win) {
   if (process.platform === "darwin") {
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     win.setAlwaysOnTop(true, "floating");
+  } else {
+    win.setAlwaysOnTop(true, "screen-saver");
   }
 }
+
 
 function injectPiPFallback(win) {
   win.webContents.on("did-finish-load", () => {
