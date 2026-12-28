@@ -1,0 +1,34 @@
+name: Test Mac App Live
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test-mac:
+    runs-on: macos-15-intel
+    steps:
+      - name: Download Latest Mac DMG
+        run: |
+          DMG_URL="https://github.com"
+          curl -fL -o SystemCompanion-Mac.dmg "$DMG_URL"
+          ls -lh SystemCompanion-Mac.dmg
+
+      - name: Mount DMG and Install App
+        run: |
+          hdiutil attach SystemCompanion-Mac.dmg -nobrowse -mountpoint /Volumes/SystemCompanion
+          cp -R "/Volumes/SystemCompanion/System Companion.app" /Applications/
+          hdiutil detach /Volumes/SystemCompanion
+
+      - name: Launch App & Verify Running Process
+        run: |
+          xattr -cr "/Applications/System Companion.app"
+          open -a "/Applications/System Companion.app"
+          sleep 10
+          ps aux | grep -i "System Companion" | grep -v grep
+          screencapture -x mac-test-screenshot.png
+
+      - name: Upload Test Screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac-launch-screenshot
+          path: mac-test-screenshot.png
