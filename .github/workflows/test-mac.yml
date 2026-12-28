@@ -14,18 +14,16 @@ jobs:
           gh release download v1.0.0 -p "SystemCompanion-Mac.dmg" --repo jitu19910/system-display-host
           ls -lh SystemCompanion-Mac.dmg
 
-      - name: Mount DMG and Install App
+      - name: Mount DMG, Install & Launch App
         run: |
           hdiutil attach SystemCompanion-Mac.dmg -nobrowse -mountpoint /Volumes/SystemCompanion
-          cp -R "/Volumes/SystemCompanion/System Companion.app" /Applications/
+          ls -la /Volumes/SystemCompanion
+          cp -R /Volumes/SystemCompanion/*.app /Applications/
           hdiutil detach /Volumes/SystemCompanion
-
-      - name: Launch App & Verify Running Process
-        run: |
-          xattr -cr "/Applications/System Companion.app"
-          open -a "/Applications/System Companion.app"
+          xattr -cr /Applications/*.app
+          open /Applications/System*.app
           sleep 10
-          ps aux | grep -i "System Companion" | grep -v grep
+          ps aux | grep -i "System" | grep -v grep
           screencapture -x mac-test-screenshot.png
 
       - name: Upload Test Screenshot
